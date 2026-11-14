@@ -1,0 +1,102 @@
+const { redisClient } = require("../config/redis");
+
+/*
+    roomObj = {
+        'room_id': {
+            'id': 'room_id',
+            'players': [user1, user2],
+            'moves': [],
+            'time': 60 (in minutes),
+            'password': 'password',
+            gameStarted: false
+        }
+    }
+*/
+
+let numberOfRoomIndices = {
+    'beginner': 0,
+    'intermediate': 1,
+    'advanced': 2,
+    'expert': 3
+}
+
+const createRoom = async (roomId, user, time, password=null) => {
+    let room = {id: roomId, players: [user, null], moves: [], time, gameStarted: false}
+
+    if(password){
+        room.password = password;
+    }
+
+    redisClient.set(roomId, JSON.stringify(room));
+
+    let rooms = JSON.parse(await redisClient.get('rooms') || '[]');
+    let roomIndices = JSON.parse(await redisClient.get('roomIndices') || '{}');
+
+    roomIndices[roomId] = rooms.push(room) - 1;
+
+    redisClient.set('rooms', JSON.stringify(rooms));
+    redisClient.set('roomIndices', JSON.stringify(roomIndices));
+
+    redisClient.incr('total-rooms');
+
+    let numberOfRooms = JSON.parse(await redisClient.get('number-of-rooms') || '[0, 0, 0, 0]');
+
+    numberOfRooms[numberOfRoomIndices[user.user_rank.toLowerCase()]] += 1;
+
+    redisClient.set('number-of-rooms', JSON.stringify(numberOfRooms));
+}
+
+const joinRoom = async (roomId, user) => {
+    const roomReply = await redisClient.get(roomId);
+    const roomIndicesReply = await redisClient.get('roomIndices');
+    const roomsReply = await redisClient.get('rooms');
+
+    if(roomReply){
+        let room = JSON.parse(roomReply);
+
+        room.players[1] = user;
+
+        redisClient.set(roomId, JSON.stringify(room));
+
+        if(roomIndicesReply && roomsReply){
+            let rooms = JSON.parse(roomsReply);
+
+            rooms[JSON.parse(roomIndicesReply)[roomId]].players[1] = user;
+            redisClient.set('rooms', JSON.stringify(rooms))
+        }
+    }
+}
+
+const removeRoom = async (roomId, userRank) => {
+    redisClient.del(roomId);
+
+    const roomIndicesReply = await redisClient.get('roomIndices');
+    const roomsReply = await redisClient.get('rooms');
+
+    if(roomIndicesReply && roomsReply){
+        let roomIndices = JSON.parse(roomIndicesReply);
+        let rooms = JSON.parse(roomsReply);
+
+        rooms.splice(roomIndices[roomId], 1)
+        delete roomIndices[roomId];
+
+        redisClient.set('rooms', JSON.stringify(rooms));
+        redisClient.set('roomIndices', JSON.stringify(roomIndices))
+    }
+
+    if(await redisClient.get('total-rooms')){
+        redisClient.decr('total-rooms');
+    }
+
+    const numberOfRoomsReply = await redisClient.get('number-of-rooms');
+
+    if(numberOfRoomsReply){
+        let numberOfRooms = JSON.parse(numberOfRoomsReply)
+
+        numberOfRooms[numberOfRoomIndices[userRank.toLowerCase()]] -= 1;
+
+        redisClient.set('number-of-rooms', JSON.stringify(numberOfRooms));
+    }
+}
+
+module.exports = {createRoom, joinRoom, removeRoom}
