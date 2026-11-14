@@ -1,0 +1,29 @@
+services:
+  redis:
+    build: .
+    container_name: chess-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 10
+
+  mysql:
+    image: mysql:8
+    container_name: chess-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    ports:
+      - "${MYSQL_PORT}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./chess_online.sql:/docker-entrypoint-initdb.d/chess_online.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_PASSWORD}"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  mysql-data:
