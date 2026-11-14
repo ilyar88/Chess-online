@@ -1,0 +1,44 @@
+<%- include('../include/header') %>
+
+<div class="container">
+
+    <div class="game-room" id="game-room">
+        <div class="board-and-users">
+            <div class="user" id="player-light">
+                <span class="username">testuser1</span>
+                <span class="timer">15:00</span>
+            </div>
+
+            <div class="chess-board">
+                <% const files = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']; %>
+                <% for (let rank = 8; rank >= 1; rank--) { %>
+                    <% files.forEach((file, i) => { %>
+                        <div class="box<%= i === 0 ? ' display-position-left' : '' %><%= rank === 1 ? ' display-position-bottom' : '' %>" id="<%= file %>-<%= rank %>"></div>
+                    <% }); %>
+                <% } %>
+            </div>
+
+            <div class="user" id="player-black">
+                <span class="username">testuser2</span>
+                <span class="timer">14:45</span>
+            </div>
+
+            <p class="waiting-message" id="waiting-message">Waiting for someone to connect...</p>
+        </div>
+
+        <div class="captured-pieces">
+            <div class="captured-container">
+                <h4>Pieces Captured:</h4>
+                <ul class="pieces" id="black-captured-pieces"></ul>
+            </div>
+
+            <div class="captured-container">
+                <h4>Pieces Captured:</h4>
+                <ul class="pieces" id="light-captured-pieces"></ul>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<%- include('../include/footer') %>
