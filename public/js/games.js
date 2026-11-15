@@ -128,7 +128,13 @@ socket.on('receive-rooms', rooms => {
 })
 
 socket.on('room-created', () => {
-    socket.emit('get-rooms', rankFilter.value)
+    let url = window.location.origin + "/room?id=" + roomId.value;
+
+    if(addPassword.checked && roomPassword.value !== ""){
+        url += "&password=" + roomPassword.value;
+    }
+
+    window.location.href = url;
 })
 
 socket.on('create-room-error', message => alert(message))
