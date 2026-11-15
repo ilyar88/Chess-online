@@ -14,7 +14,10 @@ dotenv.config();
 // Routes
 const viewRoutes = require('./routes/views');
 const userRoutes = require('./routes/api/user');
-const { createRoom, joinRoom, removeRoom, createTestingRooms } = require('./util/room');
+const { createRoom, joinRoom, removeRoom } = require('./util/room');
+
+// Returns true when the room is password-protected and the given password is missing or wrong
+const wrongPassword = (room, password) => room.password && (!password || room.password !== password);
 
 const app = express();
 
@@ -26,7 +29,7 @@ db.getConnection((err, connection) => {
         process.exit(1);
     }
     connection.release();
-    console.log('Connected to MySQL database...');
+    console.log('Connected to MySQL Database...');
 })
 
 app.use(cookieParser("secret"));
@@ -41,15 +44,84 @@ app.use('/api', userRoutes);
 
 const io = socketIO(server);
 
+ // Registers the user; for a room page, validates the room and password, adds the 2nd player and starts the game
 io.on('connection', (socket) => {
-    socket.on('user-connected', (user, roomId = null) => {
+    socket.on('user-connected', async (user, roomId = null, password = null) => {
         if (roomId) {
+            try {
+                const reply = await redisClient.get(roomId);
 
+                if (reply) {
+                    let room = JSON.parse(reply);
+
+                    if (room.gameStarted && !room.players.some(player => player && player.username === user.username)) {
+                        socket.emit("error", "The room is full")
+
+                        return;
+                    }
+
+                    if (wrongPassword(room, password)) {
+                        socket.emit("error", "To join the room you need the correct password");
+
+                        return;
+                    }
+
+                    socket.join(roomId);
+                    await newUser(socket.id, user, roomId);
+
+                    if(room.players[0].username === user.username || room.gameStarted) {
+                        return;
+                    }
+
+                    if (room.players[1] === null) {
+                        room.players[1] = user;
+                    }
+
+                    room.gameStarted = true;
+                    await redisClient.set(roomId, JSON.stringify(room));
+                    socket.to(roomId).emit("game-started");
+
+                    const roomsReply = await redisClient.get('rooms');
+
+                    if (roomsReply) {
+                        let rooms = JSON.parse(roomsReply);
+                        let index = rooms.findIndex(r => r.id === roomId);
+
+                        if (index !== -1) {
+                            rooms[index] = room;
+
+                            await redisClient.set('rooms', JSON.stringify(rooms))
+                        }
+                    }
+                } else {
+                    socket.emit("error", "The room does not exist")
+                }
+            } catch (err) {
+                console.log(err);
+            }
         } else {
             newUser(socket.id, user);
         }
     })
 
+    // Sends the room's players and time to the client
+    socket.on("get-game-details", async (roomId, user) => {
+        try {
+            const reply = await redisClient.get(roomId);
+
+            if (reply) {
+                let room = JSON.parse(reply);
+
+                let details = { players: room.players, time: room.time }
+
+                socket.emit("receive-game-details", details)
+            }
+        } catch (err) {
+            console.log(err);
+        }
+    })
+
+    // Sends the lobby counters (rooms per rank, total rooms, total users) from Redis
     socket.on('send-total-rooms-and-users', async () => {
         try {
             let totalUsers = 0;
@@ -80,6 +152,7 @@ io.on('connection', (socket) => {
         }
     })
 
+    // Creates a new room (with optional password) unless the id already exists
     socket.on("create-room", async (roomId, time, user, password = null) => {
         try {
             const reply = await redisClient.get(roomId);
@@ -101,6 +174,7 @@ io.on('connection', (socket) => {
         }
     })
 
+    // Joins the 2nd player to an existing room after checking it exists, has space and the password is right
     socket.on("join-room", async (roomId, user, password = null) => {
         try {
             const reply = await redisClient.get(roomId);
@@ -109,7 +183,7 @@ io.on('connection', (socket) => {
                 let room = JSON.parse(reply);
 
                 if (room.players[1] === null) {
-                    if(room.password && (!password || room.password !== password)) {
+                    if(wrongPassword(room, password)) {
                         socket.emit("error", "To join the room you need the correct password!")
 
                         return;
@@ -134,21 +208,18 @@ io.on('connection', (socket) => {
         }
     })
 
+    // Joins the user to the first open room that has no password
     socket.on("join-random", async (user) => {
         try {
             const reply = await redisClient.get("rooms");
 
-            if (reply) {
-                let rooms = JSON.parse(reply);
+            let rooms = reply ? JSON.parse(reply) : [];
 
-                let room = rooms.find(room => room.players[1] === null && !room.password);
+            let room = rooms.find(room => room.players[1] === null && !room.password);
 
-                if (room) {
-                    await joinRoom(room.id, user);
-                    socket.emit("room-joined", room.id);
-                } else {
-                    socket.emit("error", "No room found!")
-                }
+            if (room) {
+                await joinRoom(room.id, user);
+                socket.emit("room-joined", room.id);
             } else {
                 socket.emit("error", "No room found!")
             }
@@ -157,6 +228,7 @@ io.on('connection', (socket) => {
         }
     })
 
+    // Sends the rooms list, optionally filtered by the creator's rank
     socket.on('get-rooms', async (rank) => {
         try {
             const reply = await redisClient.get('rooms');
@@ -168,6 +240,7 @@ io.on('connection', (socket) => {
         }
     })
 
+    // Relays a chat message to the room, or to everyone when there is no room
     socket.on('send-message',(message,user,roomId=null) => {
         if (roomId) {
             socket.to(roomId).emit("receive-message", message, user);
@@ -176,6 +249,7 @@ io.on('connection', (socket) => {
         }
     })
 
+    // Cleans up on disconnect: notifies the other player, removes the room and the user
     socket.on("disconnect", async () => {
         try {
             let socketId = socket.id;
