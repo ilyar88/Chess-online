@@ -127,7 +127,8 @@ exports.login = (req, res) => {
 exports.getInfo = (req, res) => {
     try {
         jwt.verify(req.cookies.token, jwtSecret, (err, userPayload) => {
-            if(err) throw err;
+            // Temporary: no valid token -> return a guest user so pages work without login
+            if(err) return res.json({id: 0, username: "guest", email: "", user_rank: "beginner", user_points: 1000});
 
             const {id, email, username} = userPayload
 
