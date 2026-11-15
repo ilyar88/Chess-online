@@ -15,18 +15,10 @@ exports.getLoginPage = (req, res) => {
 }
 
 exports.getLobbyPage = (req, res) => {
-    if(!req.cookies.token){
-        return res.redirect("/login")
-    }
-
     res.render("lobby", {authorized: true});
 }
 
 exports.getGamesPage = (req, res) => {
-    if(!req.cookies.token){
-        return res.redirect("/login")
-    }
-
     res.render("games", {authorized: true});
 }
 
