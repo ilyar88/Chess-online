@@ -3,14 +3,27 @@
 // =============================================
 
 let player = 'light';
-let enemy = null;
+let enemy = 'black';
+
+const lightPiecesEndingPosition = ['A-8', 'B-8', 'C-8', 'D-8', 'E-8', 'F-8', 'G-8', 'H-8'];
+const blackPiecesEndingPosition = ['A-1', 'B-1', 'C-1', 'D-1', 'E-1', 'F-1', 'G-1', 'H-1'];
+
+let isRightCastlingPerformed = false;
+let isLeftCastlingPerformed = false;
 
 let selectedPiece = null;
+
+
+// The steps (file, rank) of the pieces: straight and diagonal lines (rook, bishop, queen), the king's steps and the knight's jumps
+const STRAIGHT_STEPS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+const DIAGONAL_STEPS = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+const KING_STEPS = [...STRAIGHT_STEPS, ...DIAGONAL_STEPS];
+const KNIGHT_JUMPS = [[-2, 1], [-2, -1], [2, 1], [2, -1], [-1, 2], [1, 2], [-1, -2], [1, -2]];
 
 const xAxis = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const yAxis = [1, 2, 3, 4, 5, 6, 7, 8];
 
-const backRank = [
+const pieces = [
     { piece: 'rook', points: 5 },
     { piece: 'knight', points: 3 },
     { piece: 'bishop', points: 3 },
@@ -23,7 +36,7 @@ const backRank = [
 
 // Builds the 16 starting pieces (back row + pawns) of one colour on the given ranks
 const createPieces = (color, backRankNumber, pawnRankNumber) => [
-    ...backRank.map(({ piece, points }, i) => ({
+    ...pieces.map(({ piece, points }, i) => ({
         position: `${xAxis[i]}-${backRankNumber}`,
         icon: `../assets/chess-icons/${color}/chess-${piece}-${color}.svg`,
         points,
@@ -42,51 +55,3 @@ const blackBackRank = 8, blackPawnRank = 7;
 
 const lightPieces = createPieces('light', lightBackRank, lightPawnRank);
 const blackPieces = createPieces('black', blackBackRank, blackPawnRank);
-
-// Returns the squares a pawn can move to: forward while empty (2 from its start rank) and diagonal captures of enemy pieces
-const getPawnPossibleMoves = (xAxisPos, yAxisPos, xAxisIndex, yAxisIndex) => {
-    let possibleMoves = []
-
-    // light moves up the board (rank +1), black moves down (rank -1)
-    let direction = player === 'light' ? 1 : -1;
-    let startRank = player === 'light' ? lightPawnRank : blackPawnRank;
-
-    let forwardMoves = yAxisPos === startRank ? 2 : 1;
-
-    let yAxisIndexForCapture = yAxisIndex + direction
-    let canMoveForward = yAxisIndexForCapture >= 0 && yAxisIndexForCapture < yAxis.length
-
-    for(let step = 1; step <= forwardMoves; step++){
-        let y = yAxisIndex + direction * step;
-
-        if(y < 0 || y >= yAxis.length){
-            break;
-        }
-
-        let box = document.getElementById(`${xAxisPos}-${yAxis[y]}`);
-
-        if(box.childElementCount === 0){
-            possibleMoves.push(box);
-        }else{
-            break;
-        }
-    }
-
-    if(canMoveForward){
-        [-1, 1].forEach(offset => {
-            let file = xAxis[xAxisIndex + offset];
-
-            if(file === undefined){
-                return;
-            }
-
-            let pieceToCapture = document.getElementById(`${file}-${yAxis[yAxisIndexForCapture]}`);
-
-            if(pieceToCapture.childElementCount > 0 && pieceToCapture.children[0].classList.contains(enemy)){
-                possibleMoves.push(pieceToCapture)
-            }
-        })
-    }
-
-    return possibleMoves
-}

@@ -40,10 +40,12 @@
             <label>Game Time</label>
             <select id="game-time">
                 <option value="0">No Time</option>
-                <option value="1">15 Minutes</option>
-                <option value="2">30 Minutes</option>
-                <option value="3">45 Minutes</option>
-                <option value="4">60 Minutes</option>
+                <option value="1">5 Minutes</option>
+                <option value="2">10 Minutes</option>
+                <option value="3">15 Minutes</option>
+                <option value="4">30 Minutes</option>
+                <option value="5">45 Minutes</option>
+                <option value="6">60 Minutes</option>
             </select>
         </div>
 
@@ -80,13 +82,11 @@
     </form>
 </div>
 
-<%- include('../include/partials/chat') %>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="js/spinner.js"></script>
 <script src="js/index.js"></script>
 <script src="js/games.js"></script>
 <script src="js/responseMessage.js"></script>
-<script src="js/chat.js"></script>
 
 <%- include('../include/footer') %>

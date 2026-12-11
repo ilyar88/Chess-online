@@ -77,8 +77,15 @@ const removeRoom = async (roomId, userRank) => {
         let roomIndices = JSON.parse(roomIndicesReply);
         let rooms = JSON.parse(roomsReply);
 
-        rooms.splice(roomIndices[roomId], 1)
-        delete roomIndices[roomId];
+        // the rooms after the removed one move up, so the indices are built again (a stale index would hit another room)
+        const index = rooms.findIndex(r => r.id === roomId);
+
+        if(index !== -1){
+            rooms.splice(index, 1)
+        }
+
+        roomIndices = {};
+        rooms.forEach((r, i) => roomIndices[r.id] = i);
 
         redisClient.set('rooms', JSON.stringify(rooms));
         redisClient.set('roomIndices', JSON.stringify(roomIndices))

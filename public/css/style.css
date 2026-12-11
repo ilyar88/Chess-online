@@ -999,8 +999,27 @@ nav{
     content: "H";
 }
 
+/* Black's view: the ranks count up from the top and the files go from H to A */
+.black-view .display-position-left:nth-child(1)::before{ content: "1"; }
+.black-view .display-position-left:nth-child(9)::before{ content: "2"; }
+.black-view .display-position-left:nth-child(17)::before{ content: "3"; }
+.black-view .display-position-left:nth-child(25)::before{ content: "4"; }
+.black-view .display-position-left:nth-child(33)::before{ content: "5"; }
+.black-view .display-position-left:nth-child(41)::before{ content: "6"; }
+.black-view .display-position-left:nth-child(49)::before{ content: "7"; }
+.black-view .display-position-left:nth-child(57)::before{ content: "8"; }
+
+.black-view .display-position-bottom:nth-child(57)::after{ content: "H"; }
+.black-view .display-position-bottom:nth-child(58)::after{ content: "G"; }
+.black-view .display-position-bottom:nth-child(59)::after{ content: "F"; }
+.black-view .display-position-bottom:nth-child(60)::after{ content: "E"; }
+.black-view .display-position-bottom:nth-child(61)::after{ content: "D"; }
+.black-view .display-position-bottom:nth-child(62)::after{ content: "C"; }
+.black-view .display-position-bottom:nth-child(63)::after{ content: "B"; }
+.black-view .display-position-bottom:nth-child(64)::after{ content: "A"; }
+
 .captured-pieces{
-    width: 300px;
+    width: 380px;
     min-height: 600px;
     display: flex;
     flex-direction: column;
@@ -1081,7 +1100,6 @@ nav{
 }
 
 .pieces-to-promote{
-    min-width: 450px;
     height: 150px;
     padding: 20px;
     border-radius: 5px;
@@ -1153,14 +1171,22 @@ nav{
     color: var(--bg-success) !important;
 }
 
-.game-over-message a{
+.game-over-message a, .game-over-message button{
     background: var(--secondary-color);
     padding: 7px 30px;
     border-radius: 3px;
     transition: background-color 250ms ease-in;
 }
 
-.game-over-message a:hover{
+.game-over-message button{
+    border: none;
+    color: white;
+    font-size: inherit;
+    cursor: pointer;
+    margin: 0 8px;
+}
+
+.game-over-message a:hover, .game-over-message button:hover{
     background: var(--secondary-color-lighter);
 }
 
@@ -1352,3 +1378,70 @@ tbody td img{
 }
 
 /* ================================================================================= */
+/* Move history, arrows, resign and draw */
+
+.move-history{
+    display: flex;
+    flex-direction: column;
+    height: 450px;
+}
+
+.move-history-list{
+    flex: 1;
+    overflow-y: auto;
+    background: var(--main-color-darker);
+    border-radius: 3px;
+    padding: 5px 0;
+}
+
+.move-row{
+    display: grid;
+    grid-template-columns: 40px 1fr 1fr;
+    padding: 3px 10px;
+}
+
+.move-row:nth-child(odd){
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.move-number{
+    color: #9aa5b8;
+}
+
+.move{
+    font-weight: 600;
+}
+
+.move.current{
+    background: var(--secondary-color);
+    border-radius: 3px;
+    padding: 0 4px;
+}
+
+.move-history-controls{
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.move-history-controls button{
+    flex: 1;
+    padding: 6px 0;
+    color: white;
+    background: var(--secondary-color);
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+.move-history-controls button:hover:not(:disabled){
+    background: var(--secondary-color-lighter);
+}
+
+.move-history-controls button:disabled{
+    opacity: 0.4;
+    cursor: default;
+}
+
+#resign-btn{
+    background: var(--bg-danger);
+}

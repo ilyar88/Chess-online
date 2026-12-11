@@ -1,5 +1,5 @@
 const {Router} = require('express');
-const {getLobbyPage, getRegisterPage, getLoginPage, getGamesPage, getRoomPage} = require('../../controllers/views');
+const {getLobbyPage, getRegisterPage, getLoginPage, getGamesPage, getRoomPage, getStatsPage, getPlayedGamesPage, getProfilePage, getErrorPage} = require('../../controllers/views');
 
 const router = Router();
 
@@ -12,5 +12,13 @@ router.get("/login", getLoginPage);
 router.get("/games", getGamesPage);
 
 router.get("/room", getRoomPage);
+
+router.get("/my-stats", getStatsPage);
+
+router.get("/my-stats/played-games/:gameId", getPlayedGamesPage);
+
+router.get("/profile", getProfilePage);
+
+router.get("/error", getErrorPage);
 
 module.exports = router;

@@ -1,0 +1,117 @@
+# ♟️ Online Chess
+
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?style=for-the-badge&logo=socketdotio&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+
+Play chess against other people in real time. This project is a multiplayer chess game where players register, create or join game rooms, and play together in the browser. Rooms, online users and game state are kept in Redis, so lobbies update live without reloading the page.
+
+> **Status:** work in progress. The lobby, rooms, chat and board are working; piece movement is being built piece by piece (pawn and rook first).
+
+## ✨ Key Features
+
+- 👥 **Real-time Multiplayer**: Rooms and players update instantly through Socket.IO
+- 🏠 **Game Rooms**: Create a room (optionally with a password and a time limit) or join an existing or random one
+- 🏆 **Ranks**: Players are grouped by rank (beginner, intermediate, advanced, expert) in the lobby
+- 💬 **Live Chat**: Chat with the other player in the room, with a chess emoji picker
+- ♟️ **Interactive Board**: 8x8 board with possible-move markers for the selected piece
+- 🔐 **Accounts**: Register and log in with hashed passwords (bcrypt) and JWT cookies
+- 🐳 **Easy Setup**: Redis and MySQL run in Docker with a single command
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    A[Browser: HTML + JavaScript + Socket.IO client] --> B[Express + EJS + Socket.IO Server]
+    B --> C[(MySQL)]
+    B --> D[(Redis)]
+```
+
+- **MySQL** stores user accounts and their rank and points.
+- **Redis** stores the live data: rooms, online users and the room counters.
+
+### Tech Stack
+
+- **Frontend**: HTML, vanilla JavaScript, CSS, Socket.IO client
+- **Backend**: Node.js, Express 5, EJS templates (server-rendered pages), Socket.IO, JWT, bcryptjs, express-validator
+- **Data**: MySQL 8 (users), Redis 7 (rooms and online users)
+- **Tooling**: Docker Compose, nodemon
+
+## 📁 Project Structure
+
+```
+├── server.js              # App entry point: Express, Socket.IO events
+├── config/                # MySQL pool and Redis client
+├── controllers/           # Page and API request handlers
+├── routes/                # Page routes and /api routes
+├── util/                  # Room and online-user helpers (Redis)
+├── views/                 # EJS pages (lobby, games, room, auth) and partials
+├── public/
+│   ├── css/               # Styles
+│   ├── assets/            # Piece and UI icons
+│   ├── sounds/            # Game sounds (move, capture, castle, check, checkmate)
+│   └── js/
+│       ├── lobby.js, games.js, chat.js, ...   # Page scripts
+│       └── room/          # The game room
+│           ├── chessBoard.js    # Board data and starting positions
+│           ├── pawn.js          # Pawn move rules
+│           ├── rook.js          # Rook move rules
+│           ├── chessPieces.js   # Drawing pieces, selecting, move markers
+│           ├── movePieces.js    # Moving a piece on the board
+│           ├── Timer.js         # Game clock
+│           └── index.js         # Room page: setup and socket events
+├── chess_online.sql       # MySQL schema
+├── Dockerfile             # Redis image
+└── docker-compose.yml     # Redis + MySQL containers
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) 18 or newer
+- [Docker](https://www.docker.com/) (for Redis and MySQL)
+
+### Installation
+
+1. Install the dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create a `.env` file in the project root:
+
+   ```env
+   PORT=5000
+   JWT_SECRET=change_me
+
+   MYSQL_HOST=localhost
+   MYSQL_PORT=3306
+   MYSQL_USER=root
+   MYSQL_PASSWORD=change_me
+   MYSQL_DATABASE=chess_online
+   ```
+
+3. Start the app. This also starts Redis and MySQL with Docker first:
+
+   ```bash
+   npm start
+   ```
+
+4. Open [http://localhost:5000](http://localhost:5000) in your browser.
+
+For development with auto-restart, use `npm run dev`.
+
+## 🎮 How to Play
+
+1. Register and log in.
+2. Go to **Play Game**, then **Create Room** (or join a room from the list, or **Join Random**).
+3. When a second player joins, the game starts. The room creator plays light and the other player plays black.
+4. Click one of your pieces to see where it can move, then click a marker to move it.
+
+## 🔊 Sound
+
+Game sounds by [Kenney](https://kenney.nl) (Impact Sounds and Music Jingles), released under CC0 1.0.

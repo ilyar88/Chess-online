@@ -10,12 +10,8 @@ const playerLightTimer = playerLight.querySelector(".timer")
 const playerBlackTimer = playerBlack.querySelector(".timer")
 const lightCapturedPieces = document.getElementById("light-captured-pieces")
 const blackCapturedPieces = document.getElementById("black-captured-pieces")
-// const piecesToPromoteContainer = document.getElementById("pieces-to-promote-container")
-// const piecesToPromote = document.getElementById("pieces-to-promote")
-// const gameOverMessageContainer = document.getElementById("game-over-message-container")
-// const winnerUsername = gameOverMessageContainer.querySelector("p strong")
-// const myScoreElement = document.getElementById("my-score")
-// const enemyScoreElement = document.getElementById("enemy-score")
+const piecesToPromoteContainer = document.getElementById("pieces-to-promote-container")
+const piecesToPromote = document.getElementById("pieces-to-promote")
 
 // =====================
 // Game Variables
@@ -27,16 +23,44 @@ let user = null;
 const urlParams = new URLSearchParams(window.location.search);
 
 let roomId = urlParams.get("id");
-let password = urlParams.get("password");
 
-let gameDetails = null;
+// Only a tab that entered the room from the games page can play in it (a refresh keeps this); a new tab with the room address is sent away
+const enteredFromGames = !!sessionStorage.getItem(`room-${roomId}`)
+
+// A room with a password can also be entered with its address, after typing the password
+let askedPassword = null;
+
+if(!enteredFromGames){
+    socket.emit("check-room-password", roomId)
+}
+
+socket.on("room-password-checked", (hasPassword, passwordIsRight) => {
+    if(enteredFromGames){
+        return;
+    }
+
+    if(passwordIsRight && askedPassword !== null){
+        sessionStorage.setItem(`room-${roomId}`, "1")   // this tab entered the room with its password: it can play there
+
+        window.location.href = `/room?id=${roomId}&password=${encodeURIComponent(askedPassword)}`;
+    }else if(!hasPassword){
+        window.location.href = "/error?message=" + encodeURIComponent("You can enter a game only from the games page")
+    }else{
+        askedPassword = window.prompt(askedPassword === null ? "This room has a password. Enter it to join:" : "Wrong password. Try again:");
+
+        if(askedPassword === null){
+            window.location.href = "/games"
+        }else{
+            socket.emit("check-room-password", roomId, askedPassword)
+        }
+    }
+})
 
 let gameHasTimer = false;
 let timer = null;
 let myTurn = true;
 let kingIsAttacked = false;
-let pawnToPromotePosition = null;
-let castling = null;
+let pawnToPromotePosition = null;  // the square of my pawn that waits for the choice of the new piece
 
 let gameOver = false;
 let myScore = 0;
@@ -55,138 +79,97 @@ const getTimestamp = () => new Date().toISOString().slice(0, 19).replace("T", " 
 const fetchUserCallback = (data) => {
     user = data;
 
-    socket.emit("user-connected", user, roomId, password);
+    socket.emit("user-connected", user, roomId, urlParams.get("password"));
 
     socket.emit("get-game-details", roomId, user)
 }
 
-fetchData("/api/user-info", fetchUserCallback)
-
-// Redraws all light and black pieces on the board and re-attaches the click listeners
-const displayChessPieces = () => {
-    boxes.forEach(box => {
-        box.innerHTML = ""
-    })
-
-    const piecesByColor = { light: lightPieces, black: blackPieces }
-
-    Object.entries(piecesByColor).forEach(([color, pieces]) => {
-        pieces.forEach(piece => {
-            let box = document.getElementById(piece.position)
-
-            box.innerHTML += `
-                <div class="piece ${color}" data-piece="${piece.piece}" data-points="${piece.points}">
-                    <img src="${piece.icon}" alt="Chess Piece" >
-                </div>
-            `
-        })
-    })
-
-    addPieceListeners()
+if(enteredFromGames){
+    fetchData("/api/user-info", fetchUserCallback)
 }
 
-// Selects the clicked piece (or deselects it if already selected) and finds its possible moves
-const onClickPiece = (e) => {
-    if(!myTurn || gameOver){
-        return
-    }
+// Timer Logic
 
-    // hidePossibleMoves()
+// Shows the time left (MM:SS) in the timer of the given player
+const updateTimer = (currentPlayer, minutes, seconds) => {
+    let timerElement = currentPlayer === 'light' ? playerLightTimer : playerBlackTimer;
 
-    let element = e.target.closest(".piece");
-    let position = element.parentNode.id;
-    let piece = element.dataset.piece;
+    timerElement.innerText = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
 
-    if(selectedPiece && selectedPiece.piece === piece && selectedPiece.position === position){
-        // hidePossibleMoves()
-        selectedPiece = null
-        return;
-    }
-
-    selectedPiece = {position, piece}
-
-    let possibleMoves = findPossibleMoves(position, piece);
-
-    console.log(possibleMoves)
-
-    // showPossibleMoves(possibleMoves)
+    // both clocks and the time are kept in this tab, so a refresh can continue them
+    sessionStorage.setItem(`clock-${roomId}`, JSON.stringify({light: playerLightTimer.innerText, black: playerBlackTimer.innerText, at: Date.now()}))
 }
 
-// Makes our own pieces clickable and shows a default cursor on the enemy pieces
-const addPieceListeners = () => {
-    document.querySelectorAll(`.piece.${player}`).forEach(piece => {
-        piece.addEventListener("click", onClickPiece)
-    })
-
-    document.querySelectorAll(`.piece.${enemy}`).forEach(piece => {
-        piece.style.cursor = "default"
-    })
+// Tells the server that my time ran out
+const timerEndedCallback = () => {
+    socket.emit('timer-ended', roomId, user.username, gameStartedAtTimestamp)
 }
 
-// --------------------------------
+// Game logic
 
-// Possible Moves Logic
-
-// Returns the possible moves for a piece on the given position (only pawns are supported so far)
-const findPossibleMoves = (position, piece) => {
-    let splittedPos = position.split("-");
-    let yAxisPos = +splittedPos[1]
-    let xAxisPos = splittedPos[0]
-
-    let yAxisIndex = yAxis.findIndex(y => y === yAxisPos)
-    let xAxisIndex = xAxis.findIndex(x => x === xAxisPos)
-
-    switch(piece){
-        case "pawn":
-            return getPawnPossibleMoves(xAxisPos, yAxisPos, xAxisIndex, yAxisIndex);
-        default:
-            return []
+// Swaps the colours of player and enemy (light becomes black and black becomes light)
+const switchPlayerAndEnemy = () => {
+    if(player === 'light'){
+        player = 'black'
+        enemy = 'light'
+    }else{
+        player = 'light'
+        enemy = 'black'
     }
 }
 
-// --------------------------------
+// The chat button appears only when the second player joins
+document.getElementById("open-chat").classList.add("hidden")
 
-const updateTimer = () => {}
-
-const timerEndedCallback = () => {}
-
-// Sets the mouse cursor on all of our own pieces
-const setCursor = (cursor) => {
-    document.querySelectorAll(`.piece.${player}`).forEach(piece => {
-        piece.style.cursor = cursor
-    })
-}
-
-// Shows the second player, hides the waiting message and draws the board
+// Shows the second player, hides the waiting message and draws the board (and shows the chat button)
 const startGame = (playerTwo) => {
     playerBlack.querySelector(".username").innerText = playerTwo.username;
 
     waitingMessage.classList.add("hidden")
     playerBlack.classList.remove("hidden")
+    document.getElementById("open-chat").classList.remove("hidden")
 
-    displayChessPieces()
+    ChessPieces.displayChessPieces()
 }
 
-displayChessPieces()
+// Turns the board 180 degrees for the black player (rank 8 at the bottom) by reversing the squares; the rank and file labels move with the new first column and bottom row
+const flipBoard = () => {
+    const board = document.querySelector(".chess-board")
+
+    ;[...board.children].reverse().forEach((box, i) => {
+        board.appendChild(box)
+
+        box.classList.toggle("display-position-left", i % 8 === 0)
+        box.classList.toggle("display-position-bottom", i >= 56)
+    })
+
+    board.classList.add("black-view")
+}
+
+// --------------------------------
+
+ChessPieces.displayChessPieces()
 
 // =====================
 // Socket Listeners
 // =====================
 
 // Shows the players and timers from the room details and sets our colour (the room creator is light)
-socket.on("receive-game-details", (details) => {
-    gameDetails = details;
-
+socket.on("receive-game-details", (gameDetails) => {
     let playerOne = gameDetails.players[0];
+
+    // the clocks kept in this tab (read first: showing the clocks below saves them again)
+    let savedClocks = gameDetails.moves.length > 0 ? JSON.parse(sessionStorage.getItem(`clock-${roomId}`) || "null") : null
 
     gameHasTimer = gameDetails.time > 0
 
     if(!gameHasTimer){
         playerLightTimer.classList.add("hidden")
         playerBlackTimer.classList.add("hidden")
+        document.getElementById("pause-btn").classList.add("hidden")
     }else{
-        playerLightTimer.innerText = gameDetails.time + ":00";
-        playerBlackTimer.innerText = gameDetails.time + ":00";
+        updateTimer("light", gameDetails.time, 0);
+        updateTimer("black", gameDetails.time, 0);
     }
 
     playerLight.querySelector(".username").innerText = playerOne.username;
@@ -195,25 +178,88 @@ socket.on("receive-game-details", (details) => {
         player = "light"
         enemy = "black"
         myTurn = true
+
+        // the second player may already be in the room when this page loads
+        if(gameDetails.players[1]){
+            startGame(gameDetails.players[1])
+        }
     }
     else{
         gameStartedAtTimestamp = getTimestamp()
         player = "black"
         enemy = "light"
+        myTurn = false
         
-        setCursor("default")
+        ChessPieces.setCursor("default")
+        flipBoard()
         startGame(user)
     }
 
+    Pawn.setPiecesToPromote()
+
+    // the clocks: the time each player had left after his last move (the full time before it), or the clocks saved with a pause
     if(gameHasTimer){
-        timer = new Timer(player, roomId, gameDetails.time, 0, updateTimer, timerEndedCallback)
+        let times = {light: [gameDetails.time, 0], black: [gameDetails.time, 0]}
+
+        gameDetails.moves.forEach(move => { if(move.time){ times[move.pieceColor] = move.time.split(":").map(Number) } })
+
+        // the clocks as they were when this page was closed
+        if(savedClocks){
+            times = {light: savedClocks.light.split(":").map(Number), black: savedClocks.black.split(":").map(Number)}
+        }
+
+        if(gameDetails.paused){
+            times = {light: gameDetails.pausedTimes[0].split(":").map(Number), black: gameDetails.pausedTimes[1].split(":").map(Number)}
+        }
+
+        updateTimer("light", ...times.light)
+        updateTimer("black", ...times.black)
+
+        timer = new Timer(player, roomId, times[player][0], times[player][1], updateTimer, timerEndedCallback)
+    }
+
+    // a game that was already started (after a refresh): put the pieces where the saved moves left them
+    if(gameDetails.moves && gameDetails.moves.length > 0){
+        MovePieces.replayMoves(gameDetails.moves)
+    }else if(gameHasTimer && myTurn && gameDetails.players[1]){
+        timer.start()   // the game started before the refresh and nobody has moved yet
+    }
+
+    // my clock was running while the page was reloading: take that time off it
+    if(gameHasTimer && savedClocks && myTurn && !gameDetails.paused){
+        let left = Math.max(timer.minutes * 60 + timer.seconds - Math.floor((Date.now() - savedClocks.at) / 1000), 1)
+
+        timer.minutes = Math.floor(left / 60)
+        timer.seconds = left % 60
+
+        updateTimer(player, timer.minutes, timer.seconds)
+    }
+
+    // a draw offer from the other player is still waiting for my answer
+    if(gameDetails.drawOffer && gameDetails.drawOffer !== user.username && !gameDetails.gameFinished){
+        document.getElementById("draw-offer-name").innerText = gameDetails.drawOffer
+        drawOfferContainer.classList.remove("hidden")
+    }
+
+    // the game was paused before the refresh
+    if(gameDetails.paused){
+        setPaused(true)
+    }
+
+    // the messages saved in the room
+    messages.innerHTML = ""
+    gameDetails.messages.forEach(displayMessage)
+
+    // a finished game (resign, draw, checkmate, time over): nobody can move and the resign / draw buttons stay off
+    if(gameDetails.gameFinished){
+        finishGame("The game is over")
     }
 
     hideSpinner();
     room.classList.remove("hidden")
 })
 
-// If we are the first player and someone joins then this event is emitted
+// If first player and someone joins then this event is emitted
 socket.on("game-started", (playerTwo) => {
     gameStartedAtTimestamp = getTimestamp()
     startGame(playerTwo)
@@ -222,3 +268,5 @@ socket.on("game-started", (playerTwo) => {
         timer.start()
     }
 })
+
+piecesToPromote.addEventListener("click", Pawn.onChoosePieceToPromote)

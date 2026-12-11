@@ -19,7 +19,7 @@
                 <% } %>
             </div>
 
-            <div class="user" id="player-black">
+            <div class="user hidden" id="player-black">
                 <span class="username">testuser2</span>
                 <span class="timer">14:45</span>
             </div>
@@ -33,6 +33,18 @@
                 <ul class="pieces" id="black-captured-pieces"></ul>
             </div>
 
+            <div class="move-history">
+                <div class="move-history-list" id="move-history-list"></div>
+
+                <div class="move-history-controls">
+                    <button id="history-back" title="Previous move">&#9664;</button>
+                    <button id="history-forward" title="Next move">&#9654;</button>
+                    <button id="resign-btn">Resign</button>
+                    <button id="draw-btn">Draw</button>
+                    <button id="pause-btn">Pause</button>
+                </div>
+            </div>
+
             <div class="captured-container">
                 <h4>Pieces Captured:</h4>
                 <ul class="pieces" id="light-captured-pieces"></ul>
@@ -42,14 +54,67 @@
 
 </div>
 
+<div class="fixed-element-container hidden" id="pieces-to-promote-container">
+    <ul class="pieces-to-promote" id="pieces-to-promote"></ul>
+</div>
+
+<div class="fixed-element-container hidden" id="game-over-message-container">
+    <div class="game-over-message" id="game-over-message">
+        <p><strong></strong> won!</p>
+
+        <div class="scores">
+            <div>My Score: <strong id="my-score">0</strong></div>
+            <div>Enemy Score: <strong id="enemy-score">0</strong></div>
+        </div>
+
+        <a href="/">Go Back To Lobby</a>
+    </div>
+</div>
+
+<div class="fixed-element-container hidden" id="player-left-container">
+    <div class="game-over-message">
+        <p><strong id="left-player-name"></strong> left the game.<br><span id="left-player-question">Do you want to continue or end the game?</span></p>
+
+        <div class="scores">
+            <button id="continue-game">Continue</button>
+            <button id="close-game">End</button>
+        </div>
+    </div>
+</div>
+
+<div class="fixed-element-container hidden" id="draw-offer-container">
+    <div class="game-over-message">
+        <p><strong id="draw-offer-name"></strong> offers a draw.<br>Do you accept?</p>
+
+        <div class="scores">
+            <button id="accept-draw">Accept</button>
+            <button id="decline-draw">Decline</button>
+        </div>
+    </div>
+</div>
+
 <%- include('../include/partials/chat') %>
+
+<%- include('../include/partials/toast') %>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="js/index.js"></script>
 <script src="js/spinner.js"></script>
 <script src="js/room/chessBoard.js"></script>
+<script src="js/room/pawn.js"></script>
+<script src="js/room/rook.js"></script>
+<script src="js/room/bishop.js"></script>
+<script src="js/room/knight.js"></script>
+<script src="js/room/king.js"></script>
+<script src="js/room/chessPieces.js"></script>
+<script src="js/room/movePieces.js"></script>
 <script src="js/room/Timer.js"></script>
+<script src="js/room/moveHistory.js"></script>
+<script src="js/toast.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/room/index.js"></script>
+<script src="js/room/enemyMoves.js"></script>
+<script src="js/room/gameEnd.js"></script>
 <script src="js/chat.js"></script>
 
 <%- include('../include/footer') %>

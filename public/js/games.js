@@ -5,7 +5,6 @@ const gamesList = document.getElementById("games-list");
 const noGamesMessage = document.getElementById("no-games-message");
 
 const createRoomBtn = document.getElementById("create-room");
-const joinRoomBtn = document.getElementById("join-random");
 const JoinRandomBtn = document.getElementById("join-random");
 
 const createRoomFormContainer = document.getElementById("create-room-form-container");
@@ -28,7 +27,7 @@ let user;
 
 let gameId = null;
 
-const intervals = [0, 15, 30, 45, 60];
+const intervals = [0, 5, 10, 15, 30, 45, 60];
 
 // Functions
 const fetchUserCallback = (data) => {
@@ -72,7 +71,7 @@ const handleJoinRoomFormSubmit = e => {
 const addJoinButtonListeners = () => {
     document.querySelectorAll(".game button").forEach(button => {
         if(!button.classList.contains("disabled")){
-            button.addEventListener("click", e => {
+            button.addEventListener("click", () => {
                 let game = button.parentNode;
 
                 if(game.dataset.withpassword === 'true'){
@@ -104,7 +103,7 @@ const displayRooms = rooms => {
 
                 <div class="users-in-room">${numberOfPlayersInRoom} / 2</div>
 
-                <button ${numberOfPlayersInRoom === 2 ? "class='disabled'" : ""}>Join</button>
+                <button ${numberOfPlayersInRoom === 2 && !room.saved ? "class='disabled'" : ""}>Join</button>
             </li>
         `
     })
@@ -127,35 +126,31 @@ socket.on('receive-rooms', rooms => {
     }
 })
 
+// Opens the room page (the tab entered the room from the games page, so it can play there), with the password when the room has one
+const goToRoom = (id, password = null) => {
+    sessionStorage.setItem(`room-${id}`, "1")
+
+    window.location.href = window.location.origin + "/room?id=" + id + (password ? "&password=" + password : "");
+}
+
 socket.on('room-created', () => {
-    let url = window.location.origin + "/room?id=" + roomId.value;
-
-    if(addPassword.checked && roomPassword.value !== ""){
-        url += "&password=" + roomPassword.value;
-    }
-
-    window.location.href = url;
+    goToRoom(roomId.value, addPassword.checked && roomPassword.value !== "" ? roomPassword.value : null)
 })
 
 socket.on('create-room-error', message => alert(message))
 
-socket.on("room-joined", (id, password=null) => {
-    if(password){
-        window.location.href = window.location.origin + "/room?id=" + id + "&password=" + password;
-    }else{
-        window.location.href = window.location.origin + "/room?id=" + id
-    }
-})
+socket.on("room-joined", goToRoom)
 
 rankFilter.addEventListener("change", e => {
     socket.emit('get-rooms', e.target.value)
 })
 
+// a room was created, filled or closed: the list is asked again with the chosen rank
+socket.on("rooms-updated", () => socket.emit('get-rooms', rankFilter.value))
+
 createRoomBtn.addEventListener("click", () => createRoomFormContainer.classList.remove("hidden"))
 
 closeCreateRoomFormBtn.addEventListener("click", () => createRoomFormContainer.classList.add("hidden"))
-
-joinRoomBtn.addEventListener("click", () => socket.emit("join-random", user))
 
 closeJoinRoomFormBtn.addEventListener("click", () => joinRoomFormContainer.classList.add("hidden"))
 

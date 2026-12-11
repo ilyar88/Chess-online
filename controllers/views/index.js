@@ -1,5 +1,23 @@
+const jwt = require('jsonwebtoken');
+const dotenv = require('dotenv');
+
+dotenv.config();
+
+const jwtSecret = process.env.JWT_SECRET || "secret";   // the same secret the login uses
+
+// A user is logged in only with a token that the login created (a missing or made-up cookie is not enough)
+const isLoggedIn = (req) => {
+    try {
+        jwt.verify(req.cookies.token, jwtSecret);
+
+        return true;
+    } catch (err) {
+        return false;
+    }
+}
+
 exports.getRegisterPage = (req, res) => {
-    if(req.cookies.token){
+    if(isLoggedIn(req)){
         return res.redirect("/")
     }
 
@@ -7,21 +25,35 @@ exports.getRegisterPage = (req, res) => {
 }
 
 exports.getLoginPage = (req, res) => {
-    if(req.cookies.token){
+    if(isLoggedIn(req)){
         return res.redirect("/")
     }
 
     res.render("auth/login", {authorized: false})
 }
 
-exports.getLobbyPage = (req, res) => {
-    res.render("lobby", {authorized: true});
+// Shows the page to a logged-in user, anyone else is sent to the login page
+const renderForUser = (view) => (req, res) => {
+    if(!isLoggedIn(req)){
+        return res.redirect("/login")
+    }
+
+    res.render(view, {authorized: true});
 }
 
-exports.getGamesPage = (req, res) => {
-    res.render("games", {authorized: true});
+// The page the browser is sent to when something is refused (for example a full room); the text comes from the address
+exports.getErrorPage = (req, res) => {
+    res.render("error/index", {authorized: isLoggedIn(req), message: req.query.message || "Something went wrong"})
 }
 
-exports.getRoomPage = (req, res) => {
-    res.render("room", {authorized: true});
-}
+exports.getLobbyPage = renderForUser("lobby")
+
+exports.getGamesPage = renderForUser("games")
+
+exports.getRoomPage = renderForUser("room")
+
+exports.getStatsPage = renderForUser("stats")
+
+exports.getProfilePage = renderForUser("profile")
+
+exports.getPlayedGamesPage = renderForUser("stats/playedGames")

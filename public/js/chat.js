@@ -14,13 +14,23 @@ const chessEmojis = "♔ ♕ ♖ ♗ ♘ ♙ ♚ ♛ ♜ ♝ ♞ ♟️ 👑 �
 emojis.innerHTML = chessEmojis.map((e, i) => `<button type="button"${i < 6 ? ' class="white-piece"' : ""}>${e}</button>`).join("");
 
 // Functions
+// The time as D/M/YYYY H:MM
+const getMessageTime = () => {
+    let date = new Date();
+
+    return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`
+}
+
+// The text of a message is shown as text: the HTML characters in it are escaped
+const escapeHtml = text => String(text).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]))
+
 const displayMessage = message => {
     messages.innerHTML += `
         <li class="message">
-            <span class="time">${message.created_at}</span>
+            <span class="time">${escapeHtml(message.created_at)}</span>
 
             <p>
-                <strong>${message.user}:</strong> ${message.text}
+                <strong>${escapeHtml(message.user)}:</strong> ${escapeHtml(message.text)}
             </p>
         </li>
     `
@@ -31,23 +41,17 @@ const handleSubmit = (e) => {
 
     let text = messageInput.value;
 
-    let date = new Date();
-
     let message = {
         text,
         user: user.username,
-        created_at: `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()} ${date.getHours()}:${date.getMinutes()}`,
+        created_at: getMessageTime(),
     }
 
     messageInput.value = "";
 
     displayMessage(message);
 
-    if(typeof roomId !== 'undefined') {
-        socket.emit('send-message',text,user.username, roomId);
-    }else {
-        socket.emit('send-message',text,user.username);
-    }
+    socket.emit('send-message', text, user.username, typeof roomId !== 'undefined' ? roomId : null);
 }
 
 //Listeners
@@ -108,12 +112,10 @@ socket.on('receive-message',(text, user, toEveryone=false) => {
         return;
     }
 
-    let date = new Date();
-
     let message = {
         text,
         user,
-        created_at: `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()} ${date.getHours()}:${date.getMinutes()}`,
+        created_at: getMessageTime(),
     }
 
     displayMessage(message);
