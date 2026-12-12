@@ -9,8 +9,6 @@
 
 Play chess against other people in real time. This project is a multiplayer chess game where players register, create or join game rooms, and play together in the browser. Rooms, online users and game state are kept in Redis, so lobbies update live without reloading the page.
 
-> **Status:** work in progress. The lobby, rooms, chat and board are working; piece movement is being built piece by piece (pawn and rook first).
-
 ## ✨ Key Features
 
 - 👥 **Real-time Multiplayer**: Rooms and players update instantly through Socket.IO
