@@ -34,7 +34,7 @@ const fetchUserCallback = (data) => {
     user = data;
 
     socket.emit("user-connected", user);
-    socket.emit('get-rooms', "all")
+    socket.emit('get-rooms', rankFilter.value)
 
     gamesDivElement.classList.remove("hidden")
 
@@ -47,11 +47,9 @@ const handleCreateRoomFormSubmit = e => {
     let id = roomId.value;
     let time = intervals[+gameTime.value]
 
-    if(addPassword.checked && roomPassword.value !== ""){
-        socket.emit('create-room', id, time, user, roomPassword.value)
-    }else{
-        socket.emit('create-room', id, time, user)
-    }
+    const password = addPassword.checked && roomPassword.value !== "" ? roomPassword.value : null;
+
+    socket.emit('create-room', id, time, user, password, rankFilter.value)
 
     createRoomFormContainer.classList.add("hidden")
 }
@@ -110,6 +108,10 @@ const displayRooms = rooms => {
 
     addJoinButtonListeners()
 }
+
+// the rank chosen in the lobby (/games?rank=...) is chosen here too
+rankFilter.value = new URLSearchParams(window.location.search).get('rank') || "all";
+if (!rankFilter.value) rankFilter.value = "all";
 
 fetchData('/api/user-info', fetchUserCallback)
 

@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const db = require('../../config/db');
+const { rankOf } = require('../../util/room');
 const { validationResult } = require('express-validator');
 
 const dotenv = require('dotenv');
@@ -137,13 +138,13 @@ exports.getInfo = (req, res) => {
             const {id, email, username} = userPayload
 
            // the rank and points come from the database: the cookies are only set at login, so they are old after a game
-           const [[info]] = await db.promise().query('SELECT user_rank, user_points FROM user_info WHERE user_id = ?', [id]).catch(() => [[]]);
+           const [[info]] = await db.promise().query('SELECT user_points FROM user_info WHERE user_id = ?', [id]).catch(() => [[]]);
 
            let user = {
                id,
                username,
                email,
-               user_rank: info ? info.user_rank : req.cookies.user_rank,
+               user_rank: info ? rankOf(info.user_points).replace(/^./, first => first.toUpperCase()) : req.cookies.user_rank,
                user_points: info ? info.user_points : req.cookies['user-points']
            }
 

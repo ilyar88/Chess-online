@@ -20,6 +20,10 @@ let numberOfRoomIndices = {
     'expert': 3
 }
 
+// A rank starts above its rating, so a new player (1200) is a beginner (the same as getrank in chess_online.sql); max is the highest rating there is
+const rankRatings = { intermediate: 1200, advanced: 1800, expert: 2200, max: 2800 };
+const rankOf = points => points <= rankRatings.intermediate ? 'beginner' : points <= rankRatings.advanced ? 'intermediate' : points <= rankRatings.expert ? 'advanced' : 'expert';
+
 const createRoom = async (roomId, user, time, password=null) => {
     let room = {id: roomId, players: [user, null], moves: [], time, gameStarted: false}
 
@@ -81,6 +85,8 @@ const removeRoom = async (roomId, userRank) => {
         const index = rooms.findIndex(r => r.id === roomId);
 
         if(index !== -1){
+            // the count to lower is of the creator's rank (the one it was added to), also when another player removes the room
+            userRank = rooms[index].players[0].user_rank;
             rooms.splice(index, 1)
         }
 
@@ -106,4 +112,4 @@ const removeRoom = async (roomId, userRank) => {
     }
 }
 
-module.exports = {createRoom, joinRoom, removeRoom}
+module.exports = {createRoom, joinRoom, removeRoom, rankOf, rankRatings}

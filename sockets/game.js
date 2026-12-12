@@ -1,6 +1,6 @@
 const { redisClient } = require('../config/redis');
 const db = require('../config/db');
-const { removeRoom } = require('../util/room');
+const { removeRoom, rankRatings } = require('../util/room');
 const { getRoom, updateRoomInList, wrongPassword, isWatcher, watchRoom } = require('./helpers');
 
 // The events that change a room are handled one at a time for each room: each one reads the room and saves it again, so two at once (a move and the checkmate) could overwrite each other
@@ -246,9 +246,9 @@ module.exports = (io, socket) => {
                 let result = !winner ? 0.5 : (winner === userOne.username ? 1 : 0);
                 let change = getPointsChange(pointsOne, pointsTwo, result);
 
-                // the second player gets the opposite change, and nobody goes below 0
-                let newPointsOne = Math.max(pointsOne + change, 0);
-                let newPointsTwo = Math.max(pointsTwo - change, 0);
+                // the second player gets the opposite change, and nobody goes below 0 or above the highest rating
+                let newPointsOne = Math.min(Math.max(pointsOne + change, 0), rankRatings.max);
+                let newPointsTwo = Math.min(Math.max(pointsTwo - change, 0), rankRatings.max);
 
                 io.to(roomId).emit('score-changed', [newPointsOne - pointsOne, newPointsTwo - pointsTwo]);
 

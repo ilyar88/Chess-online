@@ -2,7 +2,8 @@
 const closeMessage = document.getElementById('close-message');
 const responseMessage = document.getElementById('response-message');
 
-if(window.location.search) {
+// only ?error= and ?success= are messages, other parameters (like ?rank=) are not
+if(/^\?(error|success)=/.test(window.location.search)) {
     // window.location.search = '?error=Email%20is%20already%20exists!'
     let search = window.location.search.replace(/%20/g," ");
     let key = search.split("=")[0].substr(1);

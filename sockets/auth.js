@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const dotenv = require('dotenv');
 const db = require('../config/db');
+const { rankOf } = require('../util/room');
 
 dotenv.config();
 
@@ -12,14 +13,14 @@ const authenticate = async (socket, next) => {
         const token = /(?:^|;\s*)token=([^;]+)/.exec(socket.handshake.headers.cookie || "")?.[1];
         const { id, username, email } = jwt.verify(token, secret);
 
-        // the rank and points come from the database, like in /api/user-info
-        const [[info]] = await db.promise().query('SELECT user_rank, user_points FROM user_info WHERE user_id = ?', [id]);
+        // the points come from the database, like in /api/user-info, and the rank follows from them
+        const [[info]] = await db.promise().query('SELECT user_points FROM user_info WHERE user_id = ?', [id]);
 
         if (!info) {
             throw Error("The user does not exist");
         }
 
-        socket.data.user = { id, username, email, user_rank: info.user_rank, user_points: info.user_points };
+        socket.data.user = { id, username, email, user_rank: rankOf(info.user_points), user_points: info.user_points };
 
         next();
     } catch (err) {

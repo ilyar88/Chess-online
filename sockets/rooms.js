@@ -1,5 +1,6 @@
 const { redisClient } = require('../config/redis');
-const { createRoom, joinRoom } = require('../util/room');
+const db = require('../config/db');
+const { createRoom, joinRoom, rankOf } = require('../util/room');
 const { wrongPassword, getRoom, isRoomPlayer, getRooms, getTotalUsers } = require('./helpers');
 
 // The most games (rooms) that can run at the same time
@@ -24,9 +25,16 @@ module.exports = (io, socket) => {
     })
 
     // Creates a new room (with optional password) unless the id already exists
-    socket.on("create-room", async (roomId, time, user, password = null) => {
+    // rank is the list the player creates the room in ('all' = no specific one): only the rank of his own rating is allowed
+    socket.on("create-room", async (roomId, time, user, password = null, rank = 'all') => {
         try {
-            if (await getRoom(roomId) || roomId.startsWith('watch:')) { // 'watch:' names are for the watchers
+            // the points are read again: a game may have ended since this page was opened
+            const [[info]] = await db.promise().query('SELECT user_points FROM user_info WHERE user_id = ?', [user.id]);
+            user = { ...user, user_points: info.user_points, user_rank: rankOf(info.user_points) };
+
+            if (rank !== 'all' && rank !== user.user_rank) {
+                socket.emit("create-room-error", `Your rating is ${user.user_points} (${user.user_rank}), you can't create a room in the ${rank} rank!`)
+            } else if(await getRoom(roomId) || roomId.startsWith('watch:')) { // 'watch:' names are for the watchers
                 socket.emit("create-room-error", `Room with id '${roomId}' already exists!`)
             } else if ((await getRooms()).length >= MAX_ROOMS) {
                 socket.emit("create-room-error", `The server is full, ${MAX_ROOMS} games are running. Try again later!`)

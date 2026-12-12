@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const dotenv = require('dotenv');
+const { rankRatings } = require('../../util/room');
 
 dotenv.config();
 
@@ -38,7 +39,7 @@ const renderForUser = (view) => (req, res) => {
         return res.redirect("/login")
     }
 
-    res.render(view, {authorized: true});
+    res.render(view, {authorized: true, rankRatings});
 }
 
 // The page the browser is sent to when something is refused (for example a full room); the text comes from the address

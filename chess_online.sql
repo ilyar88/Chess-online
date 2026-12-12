@@ -48,11 +48,11 @@ delimiter ;
 delimiter $$
 create function getrank(points int) returns varchar(20) deterministic
 begin
-    if points < 2000 then
+    if points <= 1200 then
         return 'beginner';
-    elseif points < 3000 then
+    elseif points <= 1800 then
         return 'intermediate';
-    elseif points < 4000 then
+    elseif points <= 2200 then
         return 'advanced';
     end if;
 
