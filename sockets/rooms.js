@@ -33,7 +33,7 @@ module.exports = (io, socket) => {
             user = { ...user, user_points: info.user_points, user_rank: rankOf(info.user_points) };
 
             if (rank !== 'all' && rank !== user.user_rank) {
-                socket.emit("create-room-error", `Your rating is ${user.user_points} (${user.user_rank}), you can't create a room in the ${rank} rank!`)
+                socket.emit("create-room-error", `Your rating is ${user.user_points}, you can't create a room in the ${rank} rank!`)
             } else if(await getRoom(roomId) || roomId.startsWith('watch:')) { // 'watch:' names are for the watchers
                 socket.emit("create-room-error", `Room with id '${roomId}' already exists!`)
             } else if ((await getRooms()).length >= MAX_ROOMS) {
