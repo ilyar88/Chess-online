@@ -33,52 +33,33 @@ exports.register = async (req, res) => {
             return res.redirect("/register?error=Passwords do not match!");
         }
 
-        let query = `SELECT id FROM users WHERE username = '${username}' OR email = '${email}'`;
-        db.query(query, async (err, result) => {
-            if (err) {
-                throw err;
-            }
-            if (result.length > 0) {
-                return res.redirect("/register?error=Username or email already exists!");
-            }
-            const ecryptedPassword = await bcrypt.hash(password, 10);
-            query = `call createuser('${username}', '${email}', '${ecryptedPassword}')`;
-            db.query(query, (err) => {
-                if (err) {
-                    throw err;
-                }
-                query = `SELECT id FROM users WHERE email = '${email}'`;
-                db.query(query, (err, result) => {
-                    if (err) {
-                        throw err;
-                    }
+        // the values are sent apart from the query (?), so they can't change what it does
+        const [existing] = await db.promise().query('SELECT id FROM users WHERE username = ? OR email = ?', [username, email]);
 
-                    if (result.length === 0) {
-                        return res.redirect("/register?error=Something went wrong!");
-                    }
+        if (existing.length > 0) {
+            return res.redirect("/register?error=Username or email already exists!");
+        }
 
-                    let userId = result[0].id;
-                    const payload = {
-                        id: userId, username, email
-                    }
-                    jwt.sign(payload, jwtSecret, (err, token) => {
-                        if (err) {
-                            throw err;
-                        }
-                        setUserCookies(res, token, "Beginner", 1200);
+        const ecryptedPassword = await bcrypt.hash(password, 10);
+        await db.promise().query('call createuser(?, ?, ?)', [username, email, ecryptedPassword]);
 
-                        res.redirect("/?success=You have registered successfully!");
-                    })
-                });
-            })
-        });
+        const [result] = await db.promise().query('SELECT id FROM users WHERE email = ?', [email]);
+
+        if (result.length === 0) {
+            return res.redirect("/register?error=Something went wrong!");
+        }
+
+        const token = jwt.sign({ id: result[0].id, username, email }, jwtSecret);
+        setUserCookies(res, token, "Beginner", 1200);
+
+        res.redirect("/?success=You have registered successfully!");
     } catch (err) {
         console.log(err);
         res.redirect("/register?error=Something went wrong!");
     }
 };
 
-exports.login = (req, res) => {
+exports.login = async (req, res) => {
     try {
         const errors = validationResult(req);
 
@@ -87,42 +68,17 @@ exports.login = (req, res) => {
         }
 
         const { email, password } = req.body;
-        let query = `SELECT * FROM users WHERE email = '${email}'`;
-        db.query(query, async (err, result) => {
-            if (err) {
-                throw err;
-            }
+        const [[user]] = await db.promise().query('SELECT * FROM users WHERE email = ?', [email]);
 
-            if (result.length === 0) {
-                return res.redirect("/login?error=Email or password is incorrect!");
-            }
-            let user = result[0];
-            const isMatch = await bcrypt.compare(password, user.password);
-            if (!isMatch) {
-                return res.redirect("/login?error=Email or password is incorrect!");
-            }
+        if (!user || !(await bcrypt.compare(password, user.password))) {
+            return res.redirect("/login?error=Email or password is incorrect!");
+        }
 
-            query = `SELECT user_rank, user_points FROM user_info where user_id = ${user.id}`;
-            db.query(query, (err, result) => {
-                if (err) {
-                    throw err;
-                }
-                let userInfo = result[0];
-                const payload = {
-                    id: user.id, username: user.username, email
-                }
-                jwt.sign(payload, jwtSecret, (err, token) => {
-                    if (err) {
-                        throw err;
-                    }
+        const [[userInfo]] = await db.promise().query('SELECT user_rank, user_points FROM user_info where user_id = ?', [user.id]);
+        const token = jwt.sign({ id: user.id, username: user.username, email }, jwtSecret);
+        setUserCookies(res, token, userInfo.user_rank, userInfo.user_points);
 
-                    setUserCookies(res, token, userInfo.user_rank, userInfo.user_points);
-
-                    res.redirect("/?success=You have logged in successfully!");
-                })
-            })
-        })
-
+        res.redirect("/?success=You have logged in successfully!");
     } catch (err) {
         console.log(err);
         res.redirect("/login?error=Something went wrong!");
