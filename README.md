@@ -5,6 +5,7 @@
 ![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?style=for-the-badge&logo=socketdotio&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Fly.io](https://img.shields.io/badge/Fly.io-8B5CF6?style=for-the-badge&logo=flydotio&logoColor=white)
 
 Play chess against other people in real time. This project is a multiplayer chess game where players register, create or join game rooms, and play together in the browser. Rooms, online users and game state are kept in Redis, so lobbies update live without reloading the page.
 
@@ -29,8 +30,9 @@ flowchart LR
     B --> D[(Redis)]
 ```
 
-- **MySQL** stores user accounts and their rank and points.
-- **Redis** stores the live data: rooms, online users and the room counters.
+- **MySQL** stores user accounts, their rank and points, and the finished games with their moves.
+- **Redis** stores the live data: rooms, online users and the room counters. It also caches each player's list of played games.
+- **Fly.io** hosts the website and MySQL as two apps, with Redis on Upstash (see "Deploying to Fly.io" below).
 
 ### Tech Stack
 
@@ -64,7 +66,9 @@ flowchart LR
 │           └── index.js         # Room page: setup and socket events
 ├── chess_online.sql       # MySQL schema
 ├── Dockerfile             # Redis image
-└── docker-compose.yml     # Redis + MySQL containers
+├── docker-compose.yml     # Redis + MySQL containers
+├── fly.toml, Dockerfile.fly              # Fly.io: the website
+└── fly-mysql.toml, Dockerfile.mysql      # Fly.io: MySQL
 ```
 
 ## 🚀 Getting Started
@@ -104,6 +108,29 @@ flowchart LR
 4. Open [http://localhost:5000](http://localhost:5000) in your browser.
 
 For development with auto-restart, use `npm run dev`.
+
+## ☁️ Deploying to Fly.io
+
+The app runs as two Fly apps in the same organization: the website (`fly.toml`, `Dockerfile.fly`) and a private MySQL (`fly-mysql.toml`, `Dockerfile.mysql`) with a volume for its data. Redis is an Upstash database created with `fly redis create`. App names are unique on Fly.io, so change the `app` name in both toml files.
+
+1. Create the MySQL app and its volume, set its secrets (`MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`) and deploy it:
+
+   ```bash
+   fly apps create <mysql-app>
+   fly volumes create mysql_data --region fra --size 1 -a <mysql-app>
+   fly secrets set MYSQL_ROOT_PASSWORD=... MYSQL_DATABASE=chess_online MYSQL_USER=... MYSQL_PASSWORD=... -a <mysql-app>
+   fly deploy -c fly-mysql.toml -a <mysql-app>
+   ```
+
+2. Create the website app, set its secrets and deploy it:
+
+   ```bash
+   fly apps create <web-app>
+   fly secrets set MYSQL_HOST=<mysql-app>.internal MYSQL_PORT=3306 MYSQL_USER=... MYSQL_PASSWORD=... MYSQL_DATABASE=chess_online MYSQL_SSL=1 REDIS_URL=... JWT_SECRET=... -a <web-app>
+   fly deploy -a <web-app>
+   ```
+
+The database is only reachable inside Fly's private network. The MySQL machine needs 1 GB of memory, and the schema loads from `chess_online.sql` the first time it starts.
 
 ## 🎮 How to Play
 
