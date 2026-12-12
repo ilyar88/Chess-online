@@ -26,7 +26,7 @@ module.exports = (io, socket) => {
     // Creates a new room (with optional password) unless the id already exists
     socket.on("create-room", async (roomId, time, user, password = null) => {
         try {
-            if (await getRoom(roomId)) {
+            if (await getRoom(roomId) || roomId.startsWith('watch:')) { // 'watch:' names are for the watchers
                 socket.emit("create-room-error", `Room with id '${roomId}' already exists!`)
             } else if ((await getRooms()).length >= MAX_ROOMS) {
                 socket.emit("create-room-error", `The server is full, ${MAX_ROOMS} games are running. Try again later!`)
@@ -57,11 +57,11 @@ module.exports = (io, socket) => {
                     await joinRoom(roomId, user);
 
                     socket.emit("room-joined", ...roomJoinedArgs(room, roomId, password));
-                } else if (room.saved && isRoomPlayer(room, user)) {
-                    // a player of a saved room comes back
+                } else if ((room.saved && isRoomPlayer(room, user)) || !wrongPassword(room, password)) {
+                    // a player of a saved room comes back, or someone else comes to watch
                     socket.emit("room-joined", ...roomJoinedArgs(room, roomId, password));
                 } else {
-                    socket.emit("error", "The room is full!")
+                    socket.emit("error", "To join the room you need the correct password!")
                 }
             }else {
                 socket.emit("error", `Room with id '${roomId}' does not exist!`)
@@ -105,7 +105,10 @@ module.exports = (io, socket) => {
         try {
             const rooms = await getRooms();
 
-            socket.emit('receive-rooms', rank === 'all' ? rooms : rooms.filter(room => room.players[0].user_rank === rank));
+            // the lobby only needs to know if a room has a password, never the password itself
+            const list = rank === 'all' ? rooms : rooms.filter(room => room.players[0].user_rank === rank);
+
+            socket.emit('receive-rooms', list.map(room => ({ ...room, password: !!room.password })));
         } catch (err) {
             console.log(err);
         }

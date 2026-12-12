@@ -103,7 +103,7 @@ const displayRooms = rooms => {
 
                 <div class="users-in-room">${numberOfPlayersInRoom} / 2</div>
 
-                <button ${numberOfPlayersInRoom === 2 && !room.saved ? "class='disabled'" : ""}>Join</button>
+                <button>${numberOfPlayersInRoom === 2 && !room.saved ? "Watch" : "Join"}</button>
             </li>
         `
     })

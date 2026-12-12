@@ -81,8 +81,54 @@ const fetchUserCallback = (data) => {
 
     socket.emit("user-connected", user, roomId, urlParams.get("password"));
 
-    socket.emit("get-game-details", roomId, user)
+    socket.emit("get-game-details", roomId, user, urlParams.get("password"))
 }
+
+// after a lost connection the server has to know again who I am
+socket.io.on("reconnect", () => {
+    if(user){
+        fetchUserCallback(user)
+    }
+})
+
+// Watching: the board, the names and the clocks of the players' game, drawn again after every change (nothing can be moved)
+let watchedTurn = 'light'
+
+const showWatchedGame = ({players, time, moves, gameFinished, paused, pausedTimes}) => {
+    gameOver = true
+    myTurn = false
+
+    lightCapturedPieces.innerHTML = ""
+    blackCapturedPieces.innerHTML = ""
+    startGame(players[1])
+    MovePieces.replayMoves(moves)
+
+    playerLight.querySelector(".username").innerText = players[0].username
+    watchedTurn = moves.length % 2 === 0 ? 'light' : 'black'
+
+    let times = {light: `${time}:00`, black: `${time}:00`}
+    moves.forEach(move => { if(move.time){ times[move.pieceColor] = move.time } })
+
+    if(paused){
+        times = {light: pausedTimes[0], black: pausedTimes[1]}
+    }
+
+    ;[playerLightTimer, playerBlackTimer].forEach(clock => clock.classList.toggle("hidden", !(time > 0)))
+    playerLightTimer.innerText = times.light.padStart(5, "0")
+    playerBlackTimer.innerText = times.black.padStart(5, "0")
+
+    ;["open-chat", "resign-btn", "draw-btn", "pause-btn"].forEach(id => document.getElementById(id).classList.add("hidden"))
+
+    waitingMessage.innerText = gameFinished ? "The game is over" : paused ? "The game is paused" : "You are watching this game"
+    waitingMessage.classList.remove("hidden")
+
+    hideSpinner();
+    room.classList.remove("hidden")
+}
+
+socket.on("game-updated", () => socket.emit("get-game-details", roomId, user, urlParams.get("password")))
+
+socket.on("watch-timer", (minutes, seconds) => updateTimer(watchedTurn, minutes, seconds))
 
 if(enteredFromGames){
     fetchData("/api/user-info", fetchUserCallback)
@@ -156,6 +202,12 @@ ChessPieces.displayChessPieces()
 
 // Shows the players and timers from the room details and sets our colour (the room creator is light)
 socket.on("receive-game-details", (gameDetails) => {
+    if(gameDetails.watching){
+        showWatchedGame(gameDetails)
+
+        return;
+    }
+
     let playerOne = gameDetails.players[0];
 
     // the clocks kept in this tab (read first: showing the clocks below saves them again)

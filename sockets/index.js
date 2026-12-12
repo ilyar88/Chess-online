@@ -1,9 +1,10 @@
 const { redisClient } = require('../config/redis');
 const { newUser, removeuser } = require('../util/user');
 const { removeRoom } = require('../util/room');
-const { wrongPassword, getRoom, isRoomPlayer, updateRoomInList } = require('./helpers');
+const { wrongPassword, getRoom, isWatcher, watchRoom, isRoomPlayer, updateRoomInList } = require('./helpers');
 const registerRoomsEvents = require('./rooms');
 const registerGameEvents = require('./game');
+const { authenticate, useLoggedInUser } = require('./auth');
 
 // A room that nobody is in (everyone left, also a saved one) is removed after 5 minutes without anyone coming back
 const ROOM_IDLE_TIME = 5 * 60 * 1000;
@@ -31,8 +32,11 @@ const removeRoomWhenIdle = (io, roomId) => {
 
 // Registers all the Socket.IO events of the game (rooms in rooms.js, the game in game.js)
 module.exports = (io) => {
+    io.use(authenticate) // only a logged-in user can connect
+
     // Registers the user; for a room page, validates the room and password, adds the 2nd player and starts the game
     io.on('connection', (socket) => {
+        socket.use(useLoggedInUser(socket))
         io.emit("rooms-updated") // the lobbies ask again for the number of connected users
         registerRoomsEvents(io, socket)
         registerGameEvents(io, socket)
@@ -42,17 +46,20 @@ module.exports = (io) => {
                 try {
                     let room = await getRoom(roomId);
 
-                    if (room) {
-                        // a saved room (kept after a player left) is only for the players of the game, found by their email
-                        if (room.saved && !isRoomPlayer(room, user)) {
-                            socket.emit("error", "Only the players of this game can join the room")
+                    if (room && isWatcher(room, user)) {
+                        if (wrongPassword(room, password)) {
+                            socket.emit("error", "To join the room you need the correct password");
 
                             return;
                         }
 
-                        // a room with two players (also before the second one opened the room page) is only for them
-                        if (room.players[1] && !room.players.some(player => player && player.username === user.username)) {
-                            socket.emit("error", "The room is full")
+                        // a watcher is not in the players' room and is saved without it, so nothing in the game depends on them
+                        socket.join(watchRoom(roomId));
+                        await newUser(socket.id, user);
+                    } else if (room) {
+                        // a saved room (kept after a player left) is only for the players of the game, found by their email
+                        if (room.saved && !isRoomPlayer(room, user)) {
+                            socket.emit("error", "Only the players of this game can join the room")
 
                             return;
                         }
@@ -64,6 +71,7 @@ module.exports = (io) => {
                         }
 
                         socket.join(roomId);
+                        socket.data.playerOf = roomId; // only the players can change the game
                         clearTimeout(idleRoomTimers[roomId]); // someone is back in the room
                         await newUser(socket.id, user, roomId);
 
@@ -129,6 +137,7 @@ module.exports = (io) => {
                                 if(room.time) {
                                     room.gameFinished = true;
                                     await redisClient.set(user.room, JSON.stringify(room));
+                                    io.to(watchRoom(user.room)).emit("game-updated");
                                 }
 
                                 // the other player decides: continue in the room or end the game

@@ -1,7 +1,7 @@
 const { redisClient } = require('../config/redis');
 const db = require('../config/db');
 const { removeRoom } = require('../util/room');
-const { getRoom, updateRoomInList } = require('./helpers');
+const { getRoom, updateRoomInList, wrongPassword, isWatcher, watchRoom } = require('./helpers');
 
 // The events that change a room are handled one at a time for each room: each one reads the room and saves it again, so two at once (a move and the checkmate) could overwrite each other
 const roomQueues = {};
@@ -43,16 +43,26 @@ const getPointsChange = (points, opponentPoints, result) => {
 
 // Registers the events of a game in a room: details, saving or ending the room, chat, moves, timers and the end of the game
 module.exports = (io, socket) => {
-    // Like socket.on, for an event whose first argument is the room id
-    const onRoom = (event, handler) => socket.on(event, (roomId, ...args) => inOrder(roomId, () => handler(roomId, ...args)))
+    // Only the players of a room can change it
+    const isPlayer = (roomId) => socket.data.playerOf === roomId;
 
-    // Sends the room's players and time to the client
-    socket.on("get-game-details", async (roomId) => {
+    // Like socket.on, for an event of a player whose first argument is the room id; the watchers then ask for the game again
+    const onRoom = (event, handler) => socket.on(event, (roomId, ...args) => isPlayer(roomId) && inOrder(roomId, async () => {
+        await handler(roomId, ...args);
+        io.to(watchRoom(roomId)).emit('game-updated');
+    }))
+
+    // Sends the room's players and time to the client (a watcher gets only the names, without the chat)
+    socket.on("get-game-details", async (roomId, user, password = null) => {
         try {
             let room = await getRoom(roomId);
 
-            if (room) {
+            if (room && user && !wrongPassword(room, password)) {
                 let details = { players: room.players, time: room.time, moves: room.moves, messages: room.messages || [], gameFinished: !!room.gameFinished, paused: !!room.paused, pausedTimes: room.pausedTimes, drawOffer: room.drawOffer }
+
+                if (isWatcher(room, user)) {
+                    details = { ...details, watching: true, players: room.players.map(({ username }) => ({ username })), messages: [], drawOffer: null }
+                }
 
                 socket.emit("receive-game-details", details)
             }
@@ -63,6 +73,8 @@ module.exports = (io, socket) => {
 
     // The player chose to continue: the room (without a timer) is saved and stays even when everyone closes the browser
     socket.on("keep-room", async (roomId) => {
+        if (!isPlayer(roomId)) return;
+
         try {
             let room = await getRoom(roomId);
 
@@ -82,7 +94,7 @@ module.exports = (io, socket) => {
             const room = await getRoom(roomId);
             const reply = await redisClient.get(socket.id);
 
-            if (room && reply) {
+            if (room && reply && isPlayer(roomId)) {
                 await removeRoom(roomId, JSON.parse(reply).user_rank);
 
                 io.emit("rooms-updated")
@@ -96,7 +108,7 @@ module.exports = (io, socket) => {
 
     // Relays a chat message to the players of the room (nobody outside the room receives it)
     socket.on('send-message', async (message,user,roomId=null) => {
-        if (roomId) {
+        if (roomId && isPlayer(roomId)) {
             socket.to(roomId).emit("receive-message", message, user);
 
             // the room keeps its messages, so they come back with a saved game
@@ -121,7 +133,10 @@ module.exports = (io, socket) => {
 
     // Passes the player's time left to the other player in the room
     socket.on('update-timer', (roomId, minutes, seconds) => {
+        if (!isPlayer(roomId)) return;
+
         socket.to(roomId).emit('update-enemy-timer', minutes, seconds);
+        socket.to(watchRoom(roomId)).emit('watch-timer', minutes, seconds);
     })
 
     // A player checkmated the other one: marks the game as finished, tells the room who won and saves the game in the database

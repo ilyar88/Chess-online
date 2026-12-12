@@ -13,6 +13,12 @@ const getRoom = async (roomId) => {
 // Returns true when the user has the same email as one of the room's players
 const isRoomPlayer = (room, user) => room.players.some(player => player && player.email === user.email);
 
+// Returns true when the room already has two players and the user is not one of them: such a user can only watch
+const isWatcher = (room, user) => !!room.players[1] && !room.players.some(player => player && player.username === user.username) && !(room.saved && isRoomPlayer(room, user));
+
+// The Socket.IO room of the users who watch a game (the players are in the room named by the id)
+const watchRoom = (roomId) => `watch:${roomId}`;
+
 // Returns the list of rooms saved in Redis (empty when there are none)
 const getRooms = async () => {
     const reply = await redisClient.get('rooms');
@@ -40,4 +46,4 @@ const getTotalUsers = async (io) => {
     return new Set(users.filter(Boolean).map(user => JSON.parse(user).username)).size;
 }
 
-module.exports = { wrongPassword, getRoom, isRoomPlayer, getRooms, updateRoomInList, getTotalUsers };
+module.exports = { wrongPassword, getRoom, isRoomPlayer, isWatcher, watchRoom, getRooms, updateRoomInList, getTotalUsers };
