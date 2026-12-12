@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+.env
+.dockerignore
+Dockerfile
+docker-compose.yml
+fly.toml
+fly-mysql.toml
+*.fly.toml

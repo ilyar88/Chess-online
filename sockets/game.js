@@ -219,6 +219,14 @@ module.exports = (io, socket) => {
                 let pointsOne = Number(userOne.user_points);
                 let pointsTwo = Number(userTwo.user_points);
 
+                // registered players: the points saved in the database, because the ones in the room come from a cookie that is only refreshed at login
+                if (userOne.id && userTwo.id) {
+                    const [rows] = await db.promise().query('SELECT user_id, user_points FROM user_info WHERE user_id IN (?, ?)', [userOne.id, userTwo.id]);
+
+                    pointsOne = Number(rows.find(row => row.user_id === userOne.id)?.user_points ?? pointsOne);
+                    pointsTwo = Number(rows.find(row => row.user_id === userTwo.id)?.user_points ?? pointsTwo);
+                }
+
                 // the result of the first player: 1 won, 0 lost, 0.5 draw
                 let result = !winner ? 0.5 : (winner === userOne.username ? 1 : 0);
                 let change = getPointsChange(pointsOne, pointsTwo, result);

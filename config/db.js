@@ -14,7 +14,8 @@ const db = mysql.createPool({
     host: host,
     password: password,
     database: database,
-    port: port
+    port: port,
+    ssl: process.env.MYSQL_SSL ? { rejectUnauthorized: false } : undefined
 });
 
 module.exports = db;

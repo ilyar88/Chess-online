@@ -1,0 +1,13 @@
+app = "chess-online-db"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile.mysql"
+
+[[mounts]]
+  source = "mysql_data"
+  destination = "/var/lib/mysql"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1024mb"

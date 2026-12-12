@@ -130,18 +130,21 @@ exports.login = (req, res) => {
 
 exports.getInfo = (req, res) => {
     try {
-        jwt.verify(req.cookies.token, jwtSecret, (err, userPayload) => {
+        jwt.verify(req.cookies.token, jwtSecret, async (err, userPayload) => {
             // Temporary: no valid token -> return a guest user (one per browser tab) so pages work without login
             if(err) return res.json({id: 0, username: "guest-" + String(req.query.tab || "").replace(/[^a-z0-9]/gi, "").slice(0, 8), email: "", user_rank: "beginner", user_points: 1200});
 
             const {id, email, username} = userPayload
 
+           // the rank and points come from the database: the cookies are only set at login, so they are old after a game
+           const [[info]] = await db.promise().query('SELECT user_rank, user_points FROM user_info WHERE user_id = ?', [id]).catch(() => [[]]);
+
            let user = {
                id,
                username,
                email,
-               user_rank: req.cookies.user_rank,
-               user_points: req.cookies['user-points']
+               user_rank: info ? info.user_rank : req.cookies.user_rank,
+               user_points: info ? info.user_points : req.cookies['user-points']
            }
 
            return res.json(user);

@@ -1,7 +1,7 @@
 const redis = require("redis");
 
-// Your redis instance must be running on port 6379
-const redisClient = redis.createClient();
+// Locally this runs on port 6379; in production REDIS_URL points at the hosted Redis instead
+const redisClient = redis.createClient({ url: process.env.REDIS_URL });
 
 const connectToRedis = async () => {
     try {

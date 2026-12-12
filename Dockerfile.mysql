@@ -1,0 +1,6 @@
+FROM mysql:8
+
+COPY chess_online.sql /docker-entrypoint-initdb.d/chess_online.sql
+
+# Reachable from the main app over Fly's private network, not just from inside this container
+CMD ["mysqld", "--bind-address=*", "--skip-name-resolve"]
