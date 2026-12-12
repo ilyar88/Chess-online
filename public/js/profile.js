@@ -49,6 +49,9 @@ spinner.classList.remove("hidden"); // shown until the user arrives
 const fetchUserCallback = (data) => {
     user = data;
 
+    usernameInput.value = user.username;
+    emailInput.value = user.email;
+
     socket.emit('user-connected', user);
 
     profile.classList.remove("hidden");
@@ -144,7 +147,7 @@ const hideChangeUsername = () => {
     usernameInputGroup.classList.add("disabled");
     isAboutToChangeUsername = false;
     usernameInput.readOnly = true;
-    usernameInput.value = "";
+    usernameInput.value = user.username;
 }
 
 const showChangeEmail = () => {
@@ -163,7 +166,7 @@ const hideChangeEmail = () => {
     emailInputGroup.classList.add("disabled");
     isAboutToChangeEmail = false;
     emailInput.readOnly = true;
-    emailInput.value = "";
+    emailInput.value = user.email;
 }
 
 const showChangePassword = () => {
