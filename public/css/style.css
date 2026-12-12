@@ -1261,6 +1261,24 @@ tbody td a:hover{
     background: var(--secondary-color-lighter);
 }
 
+.game-options{
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+.game-options .delete-game{
+    padding: 5px 15px;
+    border-radius: 3px;
+    background: #b3261e;
+    color: white;
+    transition: background-color 150ms ease-in;
+}
+
+.game-options .delete-game:hover{
+    background: #d93a31;
+}
+
 tbody td img{
     width: 25px;
     height: auto;

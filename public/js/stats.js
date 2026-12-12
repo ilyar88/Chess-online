@@ -21,9 +21,10 @@ const fetchPlayedGamesCallback = (data) => {
 
 const displayPlayedGames = (games) => {
     games.forEach(game => {
-        const {id, timer, moves, started_at, completed_at, user_id_light, winner} = game;
+        const {id, timer, moves, started_at, completed_at, user_id_black, winner} = game;
 
-        const myColor = user.id === user_id_light ? 'light' : 'black';
+        // the colour of the other player is empty once they removed the game from their list
+        const myColor = user.id === user_id_black ? 'black' : 'light';
 
         const gameMoves = JSON.parse(moves);
 
@@ -32,7 +33,7 @@ const displayPlayedGames = (games) => {
         const gameWon = won ? "True" : "False";
 
         playedGames.innerHTML += `
-            <tr>
+            <tr data-game-id="${id}">
                 <td>${id}</td>
                 <td>${timer}</td>
                 <td>${myColor}</td>
@@ -42,9 +43,36 @@ const displayPlayedGames = (games) => {
                 <td>
                     <a href='/my-stats/played-games/${id}'>Check</a>
                 </td>
+                <td class="game-options">
+                    <a href='/api/games/${user.id}/${id}/pgn' download>Download</a>
+                    <button type="button" class="delete-game">Delete</button>
+                </td>
             </tr>
         `
     })
 }
+
+// Removes a game from my list after I confirm
+playedGames.addEventListener("click", (e) => {
+    if(!e.target.classList.contains("delete-game")){
+        return;
+    }
+
+    const row = e.target.closest("tr");
+
+    if(!confirm(`Delete game ${row.dataset.gameId}? The other player keeps their copy.`)){
+        return;
+    }
+
+    fetch(`/api/games/${user.id}/${row.dataset.gameId}`, {method: "DELETE"})
+    .then(res => {
+        if(!res.ok){
+            throw Error("Something went wrong");
+        }
+
+        row.remove();
+    })
+    .catch(err => alert(err.message));
+})
 
 fetchData('/api/user-info', fetchUserCallback);
