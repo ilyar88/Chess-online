@@ -144,8 +144,10 @@ module.exports = (io, socket) => {
         try {
             let room = await getRoom(roomId);
 
-            if (room) {
+            if (room && !room.gameFinished) {
+                winner = socket.data.user.username; // the winner is the player who sends the checkmate, not a name from the browser
                 room.gameFinished = true;
+                room.winner = winner;
 
                 await redisClient.set(roomId, JSON.stringify(room));
 
@@ -164,11 +166,12 @@ module.exports = (io, socket) => {
             let room = await getRoom(roomId);
 
             if (room && !room.gameFinished) {
+                let winner = room.players.find(player => player && player.username !== username);
+
                 room.gameFinished = true;
+                room.winner = winner ? winner.username : null;
 
                 await redisClient.set(roomId, JSON.stringify(room));
-
-                let winner = room.players.find(player => player && player.username !== username);
 
                 io.to(roomId).emit('resigned', username, winner ? winner.username : null);
 
@@ -229,7 +232,13 @@ module.exports = (io, socket) => {
         try {
             let room = await getRoom(roomId);
 
-            if (room && room.players[1]) {
+            // the points are counted once, and only after the game ended (otherwise a player could ask again and again)
+            if (room && room.players[1] && room.gameFinished && !room.scored) {
+                room.scored = true;
+                winner = room.winner || null; // the winner the server saved when the game ended (nobody in a draw), not the one the browser sends
+
+                await redisClient.set(roomId, JSON.stringify(room));
+
                 let [userOne, userTwo] = room.players;
                 let pointsOne = Number(userOne.user_points);
                 let pointsTwo = Number(userTwo.user_points);
@@ -295,11 +304,12 @@ module.exports = (io, socket) => {
             let room = await getRoom(roomId);
 
             if (room && !room.gameFinished) {
+                let winner = room.players.find(player => player && player.username !== username);
+
                 room.gameFinished = true;
+                room.winner = winner ? winner.username : null;
 
                 await redisClient.set(roomId, JSON.stringify(room));
-
-                let winner = room.players.find(player => player && player.username !== username);
 
                 // the player whose time ran out (the sender) lost, the other player won
                 socket.emit('you-lost', winner ? winner.username : null);

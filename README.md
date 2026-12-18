@@ -13,6 +13,7 @@ Play chess against other people in real time. This project is a multiplayer ches
 
 - 👥 **Real-time Multiplayer**: Rooms and players update instantly through Socket.IO
 - 🏠 **Game Rooms**: Create a room (optionally with a password and a time limit) or join an existing or random one
+- 👀 **Watch Games**: Other players can watch a game that already has two players (with the room password, if it has one), but they cannot change it
 - 🏆 **Ranks**: Players are grouped by rank (beginner, intermediate, advanced, expert) in the lobby
 - 💬 **Live Chat**: Chat with the other player in the room, with a chess emoji picker
 - ♟️ **Interactive Board**: 8x8 board with possible-move markers for the selected piece
@@ -136,6 +137,7 @@ The database is only reachable inside Fly's private network. The MySQL machine n
 2. Go to **Play Game**, then **Create Room** (or join a room from the list, or **Join Random**).
 3. When a second player joins, the game starts. The room creator plays light and the other player plays black.
 4. Click one of your pieces to see where it can move, then click a marker to move it.
+5. To watch a game that already has two players, click **Watch** on its room in the list (and type the password if the room has one).
 
 ## 🔊 Sound
 

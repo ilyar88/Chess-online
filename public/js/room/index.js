@@ -98,6 +98,7 @@ const showWatchedGame = ({players, time, moves, gameFinished, paused, pausedTime
     gameOver = true
     myTurn = false
 
+    document.querySelector(".board-and-users").classList.add("light-view")
     lightCapturedPieces.innerHTML = ""
     blackCapturedPieces.innerHTML = ""
     startGame(players[1])
@@ -227,6 +228,7 @@ socket.on("receive-game-details", (gameDetails) => {
     playerLight.querySelector(".username").innerText = playerOne.username;
 
     if(playerOne.username === user.username){
+        document.querySelector(".board-and-users").classList.add("light-view")
         player = "light"
         enemy = "black"
         myTurn = true

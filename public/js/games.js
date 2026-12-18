@@ -132,7 +132,7 @@ socket.on('receive-rooms', rooms => {
 const goToRoom = (id, password = null) => {
     sessionStorage.setItem(`room-${id}`, "1")
 
-    window.location.href = window.location.origin + "/room?id=" + id + (password ? "&password=" + password : "");
+    window.location.href = window.location.origin + "/room?id=" + id + (password ? "&password=" + encodeURIComponent(password) : "");
 }
 
 socket.on('room-created', () => {

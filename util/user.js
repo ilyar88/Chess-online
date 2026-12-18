@@ -1,6 +1,6 @@
 const { redisClient } = require("../config/redis")
 
-// user object -> {socket_id: {'username': 'testuser', 'user_rank': 'beginner', 'user_points': 1000, 'room': null}}
+// user object -> {socket_id: {'username': 'testuser', 'user_rank': 'beginner', 'user_points': 1200, 'room': null}}
 const newUser = async (socketId, user, roomId=null) => {
     if(roomId){
         user.room = roomId;

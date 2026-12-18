@@ -845,6 +845,19 @@ nav{
     align-items: center;
 }
 
+/* the light player (and a watcher) sees the light pieces at the bottom, so the light player's name and clock are under the board */
+.board-and-users.light-view #player-black{
+    order: -1;
+}
+
+.board-and-users.light-view #player-light{
+    order: 1;
+}
+
+.board-and-users.light-view .waiting-message{
+    order: 2;
+}
+
 .board-and-users .username{
     color: var(--bg-danger);
     font-weight: bold;

@@ -12,7 +12,7 @@ exports.isAuthorized = (req, res, next) => {
     try {
         jwt.verify(req.cookies.token, secret, (err, userPayload) => {
             if (err) {
-                throw err;
+                return res.status(401).json({error: "User not authorized"});
             }
 
             if (userPayload.id !== userId) {
