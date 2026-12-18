@@ -43,24 +43,31 @@ flowchart LR
 ## 📁 Project Structure
 
 ```
-├── server.js              # App entry point: Express, Socket.IO events
+├── server.js              # App entry point: Express and Socket.IO setup
 ├── config/                # MySQL pool and Redis client
 ├── controllers/           # Page and API request handlers
+├── middlewares/           # Login check for the /api routes
 ├── routes/                # Page routes and /api routes
+├── sockets/               # Socket.IO events: login, rooms, game and watching
 ├── util/                  # Room and online-user helpers (Redis)
-├── views/                 # EJS pages (lobby, games, room, auth) and partials
+├── views/                 # EJS pages (lobby, games, room, stats, profile, auth, error) and partials
 ├── public/
 │   ├── css/               # Styles
 │   ├── assets/            # Piece and UI icons
 │   ├── sounds/            # Game sounds (move, capture, castle, check, checkmate)
+│   ├── downloads/         # The user guide (PDF)
 │   └── js/
 │       ├── lobby.js, games.js, chat.js, ...   # Page scripts
 │       └── room/          # The game room
 │           ├── chessBoard.js    # Board data and starting positions
 │           ├── pawn.js          # Pawn move rules
 │           ├── rook.js          # Rook move rules
+│           ├── bishop.js, knight.js, king.js   # Bishop, knight and king move rules
 │           ├── chessPieces.js   # Drawing pieces, selecting, move markers
 │           ├── movePieces.js    # Moving a piece on the board
+│           ├── moveHistory.js   # The list of moves
+│           ├── enemyMoves.js    # The other player's moves and clock
+│           ├── gameEnd.js       # Checkmate, resign, draw and leaving
 │           ├── Timer.js         # Game clock
 │           └── index.js         # Room page: setup and socket events
 ├── chess_online.sql       # MySQL schema
